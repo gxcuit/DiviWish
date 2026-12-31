@@ -210,7 +210,7 @@ npm run db:migrate:production
 npm run cf:deploy
 ```
 
-先在功能分支完成改动和检查，按多人版分支流程合入 `develop`、`multi-user` 后发布稳定版本；`main` 属于单机版。当前工作机的 WSL 构建优先遵循 [已验证流程](local-wsl.md)，不要先重试默认 Turbopack。当前通过本地 Wrangler 发布，GitHub 推送本身不会触发部署。
+仅从 `multi-user` 发布 Cloudflare 多人版，发布前在该分支完成改动和检查。`main` 是本地单人版，不参与部署。当前工作机的 WSL 构建优先遵循 [已验证流程](local-wsl.md)，不要先重试默认 Turbopack。当前通过本地 Wrangler 发布，GitHub 推送本身不会触发部署。
 
 ## 本次验证
 
