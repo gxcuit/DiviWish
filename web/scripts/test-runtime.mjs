@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { request as httpRequest } from "node:http";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { access, cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,11 +13,11 @@ await mkdir(path.join(packaged, "scripts"), { recursive: true });
 for (const name of ["out", "worker", "migrations", "package.json"]) {
   await cp(path.join(root, name), path.join(packaged, name), { recursive: true, filter: source => !source.includes(`${path.sep}tests`) });
 }
-for (const name of ["preview.mjs", "local-server.mjs", "local-database.mjs", "runtime-config.mjs"]) {
+for (const name of ["preview.mjs", "local-server.mjs", "local-database.mjs", "d1-database.mjs", "runtime-config.mjs"]) {
   await cp(path.join(root, "scripts", name), path.join(packaged, "scripts", name));
 }
 const { startLocalServer } = await import(pathToFileURL(path.join(packaged, "scripts/local-server.mjs")).href);
-const options = { port: 0, database: path.join(temporary, "diviwish.sqlite3"), assets: true,
+const options = { port: 0, databaseEnv: {}, assets: true,
   source: { searchStocks: async () => [], fetchFx: async () => 0.9,
     fetchQuotes: async () => ({ quotes: new Map(), errors: [] }),
     fetchKline: async () => ({ bars: [], adjustment: "none", quote: null }) },
@@ -42,6 +42,7 @@ try {
     });
     return fetch(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(10_000) });
   };
+  await access(path.join(packaged, ".local/standalone/diviwish.sqlite3"));
   const health = await (await request("/api/health")).json();
   assert.equal(health.database, "sqlite"); assert.equal(health.mode, "standalone");
   assert.equal((await request("/discovery")).status, 200);

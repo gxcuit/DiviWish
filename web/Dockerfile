@@ -16,7 +16,7 @@ ENV NODE_ENV=production \
     DIVIDEND_DATABASE=/data/diviwish.sqlite3
 COPY --from=build /app/out ./out
 COPY package.json ./
-COPY scripts/preview.mjs scripts/local-server.mjs scripts/local-database.mjs scripts/runtime-config.mjs ./scripts/
+COPY scripts/preview.mjs scripts/local-server.mjs scripts/local-database.mjs scripts/d1-database.mjs scripts/runtime-config.mjs ./scripts/
 COPY worker ./worker
 COPY migrations ./migrations
 RUN mkdir -p /data && chown node:node /data

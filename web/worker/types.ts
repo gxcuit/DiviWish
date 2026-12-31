@@ -1,4 +1,4 @@
-// The local SQLite adapter supplies asynchronous statement methods to the API.
+// Local SQLite and remote D1 share this asynchronous SQLite statement interface.
 export interface SqliteStatement {
   bind(...values: (string | number | null)[]): SqliteStatement;
   first<T = Record<string, unknown>>(column?: string): Promise<T | null>;
@@ -9,6 +9,7 @@ export interface SqliteResult {
   meta: { changes: number; last_row_id: number };
 }
 export interface SqliteDatabase {
+  readonly kind?: "sqlite" | "d1";
   prepare(sql: string): SqliteStatement;
   batch(statements: SqliteStatement[]): Promise<SqliteResult[]>;
 }

@@ -4,7 +4,9 @@ import path from "node:path";
 
 // Local SQLite adapter with prepared statements and atomic synchronous batches.
 export class LocalDatabase {
+  kind = "sqlite";
   constructor(filename, migrations) {
+    this.description = `SQLite（${filename}）`;
     if (filename !== ":memory:") mkdirSync(path.dirname(filename), { recursive: true });
     this.sqlite = new DatabaseSync(filename);
     if (this.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'").get()) {

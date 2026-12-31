@@ -6,13 +6,13 @@
 浏览器 → Node HTTP 服务（npm start / Docker，3000）
            ├─ Next.js 导出的 out/ 静态页面
            └─ /api/stocks、/api/sectors、/api/refresh
-                 → TypeScript 业务处理器 → 本地 SQLite 文件
+                 → TypeScript 业务处理器 → 本地 SQLite 文件（默认）或远程 Cloudflare D1
                  → 固定的公开行情、分红、汇率、历史数据接口
 ```
 
 页面直接渲染看板，没有登录、注册、密码重置、验证码、OAuth 或会话接口。数据库只有单人股票、自选标记、板块及元数据，不包含用户归属或账号表。浏览器只保留界面临时状态，业务数据不依赖 localStorage。
 
-开发模式由 `npm run dev` 同时启动 Next.js（3000）和 Node API（8787），Next.js 将 `/api/*` 代理至 API。构建后由同一个 Node 进程提供静态页面和 API；运行时使用 Node 24 内置 SQLite，无需第三方 npm 数据库包或 Python。
+开发模式由 `npm run dev` 同时启动 Next.js（3000）和 Node API（8787），Next.js 将 `/api/*` 代理至 API。构建后由同一个 Node 进程提供静态页面和 API；运行时使用 Node 24 内置 SQLite 或 fetch，无需第三方 npm 数据库包或 Python。
 
 ## 模块
 
@@ -27,7 +27,8 @@
 | `worker/providers.ts`、`dividends.ts`、`history.ts`、`bollinger.ts` | 公开行情、分红、历史分位、BOLL |
 | `scripts/local-server.mjs` | HTTP、静态页面、Host 校验 |
 | `scripts/local-database.mjs` | SQLite WAL、事务和自动迁移 |
-| `scripts/runtime-config.mjs` | 默认路径及 `DIVIDEND_DATABASE` 解析 |
+| `scripts/runtime-config.mjs` | 读取 `DIVIDEND_DB_DRIVER`，选择单机数据库并检查配置 |
+| `scripts/d1-database.mjs` | 服务端 D1 REST 查询、绑定参数、批处理与迁移记录 |
 | `migrations/0001_initial.sql` | `stocks`、`sectors`、`metadata`；另有迁移记录表 |
 | `Dockerfile`、`compose.yaml` | 静态构建、非 root 运行和数据库持久卷 |
 
@@ -39,7 +40,7 @@
 
 历史分位通过 `POST /api/stocks/:id/history` 独立更新，使用真实不复权日线，同时保存公告后下一交易日生效的年度与滚动年度股息率，排除当日未完成日线。历史分位、曲线及分位价格跟随用户已保存口径；自定义用当前价格 × 自定义股息率估算每股股息，再除以历史收盘价。看板加载后自动补齐历史，同时处理两支；同日成功快照复用；旧快照会补取包含滚动历史的版本 2，缺失滚动样本时不回退年度口径。证券身份或年度股息变化会清除对应历史；至少需要 60 个有效样本。失败时保留原快照并显示原因。
 
-SQL 批量操作在本地同步事务中完成；编辑使用原始文档比较避免旧请求覆盖新内容。单机部署运行一个服务实例，不横向扩容。
+SQLite 批量操作在本地同步事务中完成；选择 D1 后，Node 将带参数的多条语句作为一次 REST `batch` 请求提交，启动时检查并初始化专用库，不在每次读取时重复写入默认数据。两种模式都不跨库同步；编辑使用原始文档比较避免旧请求覆盖新内容。单机部署运行一个服务实例，不横向扩容。
 
 ## 访问和部署
 
@@ -53,7 +54,7 @@ ETF历史缓存版本4同时保存年度和滚动序列：年度按各交易日�
 
 本轮单机版74项、多人版103项业务测试及两版lint、类型检查、webpack构建、临时SQLite HTTP检查通过；多人版另通过dry-run和隔离workerd登录回归。浏览器在1280/320像素验证新用户默认列表、ETF分类筛选与所属板块选项、重载持久化以及主动删除后不补回。所有测试均使用独立临时数据库。
 
-公开分红日缓存位于本机同一 SQLite 的 `public_dividend_cache` 表，由 `migrations/0002_public_dividends.sql` 自动新增，不迁移个人数据。刷新先显示价格，再查询当天分红缓存，详见[计算说明](calculations.md#分红按日缓存与刷新顺序)。
+公开分红日缓存位于当前所选数据库的 `public_dividend_cache` 表，由 `migrations/0002_public_dividends.sql` 自动新增，不迁移个人数据。刷新先显示价格，再查询当天分红缓存，详见[计算说明](calculations.md#分红按日缓存与刷新顺序)。
 
 ## 仓库与运行入口
 

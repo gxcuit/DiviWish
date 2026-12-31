@@ -3,12 +3,11 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
-import { LocalDatabase } from "./local-database.mjs";
-import { databasePath } from "./runtime-config.mjs";
+import { openDatabase } from "./runtime-config.mjs";
 import { createHandler } from "../worker/index.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export async function startLocalServer({ port = 8787, host = "127.0.0.1", database, config = {}, source, assets = false } = {}) {
+export async function startLocalServer({ port = 8787, host = "127.0.0.1", database, databaseEnv, config = {}, source, assets = false } = {}) {
   const saved = { APP_ORIGIN: process.env.APP_ORIGIN || undefined, ...config };
   if (saved.APP_ORIGIN) {
     const origin = new URL(saved.APP_ORIGIN);
@@ -20,7 +19,7 @@ export async function startLocalServer({ port = 8787, host = "127.0.0.1", databa
   if (assets && !(await stat(path.join(assetRoot, "discovery.html")).catch(() => null))?.isFile()) {
     throw new Error("缺少构建文件，请先在 web/ 运行 npm run build，再运行 npm start");
   }
-  const db = new LocalDatabase(database || databasePath(), path.join(root, "migrations"));
+  const db = await openDatabase(databaseEnv, database);
   const contentTypes = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
   const env = { ...saved, DB: db, ASSETS: { async fetch(request) {
     if (!assets) return new Response("Frontend is served by Next.js", { status: 404 });

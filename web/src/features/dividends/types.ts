@@ -122,6 +122,7 @@ export interface StocksResponse {
   stocks: Stock[];
   sectors: string[];
   meta: {
+    database: "sqlite" | "d1";
     quote_date: string | null;
     imported_at: string | null;
     last_refresh: string | null;

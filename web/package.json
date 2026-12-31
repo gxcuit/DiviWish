@@ -29,7 +29,7 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:runtime",
     "dev:legacy": "node scripts/dev-legacy.mjs",
     "backend:legacy": "node scripts/backend-legacy.mjs",
-    "test": "node --experimental-strip-types --test worker/tests/*.test.ts",
+    "test": "node --experimental-strip-types --test worker/tests/*.test.ts scripts/test-d1.mjs",
     "db:migrate:local": "node --env-file-if-exists=.env.local scripts/migrate-local.mjs",
     "test:runtime": "node scripts/test-runtime.mjs"
   },

@@ -67,8 +67,12 @@ export async function refreshStocks(db: SqliteDatabase, records: StockRecord[], 
   }
   const now = timestamp(), marker = crypto.randomUUID();
   const changes: { stock: StockRecord; applyQuote: boolean; applyDividends: boolean; statement: SqliteStatement }[] = [];
+  // Re-read after fetching upstream data, without a remote round trip per stock.
+  const currentRows = await db.prepare("SELECT * FROM stocks WHERE id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(records.map(stock => stock.id))).all<StockRow>();
+  const byId = new Map(currentRows.results.map(row => [row.id, row]));
   for (const stock of records) {
-    const row = await db.prepare("SELECT * FROM stocks WHERE id=?").bind(stock.id!).first<StockRow>();
+    const row = byId.get(stock.id!);
     if (!row || row.code !== stock.code || row.market !== stock.market || readRow(row).instrument_type !== stock.instrument_type || readRow(row).exchange !== stock.exchange) {
       errors.push(`${stock.code}：刷新期间股票已修改或删除，跳过旧数据`); continue;
     }

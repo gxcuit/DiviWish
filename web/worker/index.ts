@@ -20,10 +20,12 @@ export function createHandler(source: Providers = providers, market = new Market
       if (!path.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
       protectWrites(request, env.APP_ORIGIN);
       const db = env.DB, store = portfolio(db);
-      await initialize(db);
+      const database = db.kind ?? "sqlite";
+      // Remote startup already ran initialization; avoid a write batch per API read.
+      if (database !== "d1") await initialize(db);
       if (path === "/api/health" && method === "GET") {
         const row = await db.prepare("SELECT count(*) AS count FROM stocks").first<{ count: number }>();
-        return json({ status: "ok", database: "sqlite", mode: "standalone", count: row?.count ?? 0 });
+        return json({ status: "ok", database, mode: "standalone", count: row?.count ?? 0 });
       }
       if (path === "/api/market") {
         if (method !== "GET") throw new HttpError(405, "请使用 GET 获取市场数据");
@@ -39,6 +41,7 @@ export function createHandler(source: Providers = providers, market = new Market
           dailyDividend(db, stock, source, url.searchParams.get("dividends") === "force").then(result => result.snapshot),
         ]);
         const quote = quotes.status === "fulfilled" ? quotes.value.quotes.get(0) ?? null : null;
+        if (dividends.status === "rejected" && dividends.reason instanceof HttpError) throw dividends.reason;
         const snapshot = dividends.status === "fulfilled" ? dividends.value : null;
         const errors = [
           ...(!quote ? ["当前价格获取失败，原值未修改，可稍后重试或手动填写"] : []),
@@ -49,8 +52,8 @@ export function createHandler(source: Providers = providers, market = new Market
       if (path === "/api/stocks" && method === "GET") {
         const [records, meta, sectors] = await Promise.all([store.stocks(), store.meta(), store.sectors()]);
         return json({ stocks: records.map(stock => render(stock, records, meta)), sectors: sectors.map(sector => sector.name),
-          meta: { quote_date: meta.quote_date ?? null, imported_at: meta.imported_at ?? null,
-            last_refresh: meta.last_refresh ?? null, fx_rate: meta.fx_rate ?? null, source: meta.source ?? "本地 SQLite 数据库" } });
+          meta: { database, quote_date: meta.quote_date ?? null, imported_at: meta.imported_at ?? null,
+            last_refresh: meta.last_refresh ?? null, fx_rate: meta.fx_rate ?? null, source: meta.source ?? (database === "d1" ? "Cloudflare D1" : "本地 SQLite 数据库") } });
       }
       if (path === "/api/stocks/search" && method === "GET") {
         const query = (url.searchParams.get("q") ?? "").trim();

@@ -4,14 +4,14 @@
 
 | 分支 | 版本 | 用途与运行方式 |
 | --- | --- | --- |
-| [main](https://github.com/gxcuit/DiviWish/tree/main) | 本地单人版 | 无需登录，本地 SQLite，npm / Docker |
+| [main](https://github.com/gxcuit/DiviWish/tree/main) | 本地单人版 | 无需登录，默认本地 SQLite，也可连接单机版专用 D1，npm / Docker |
 | [multi-user](https://github.com/gxcuit/DiviWish/tree/multi-user) | Cloudflare 多人版 | Workers + D1，邮箱及 LinuxDO 登录、注册、会话、用户数据隔离；部署说明见该分支 `web/docs/setup.md` |
 
 本地和 GitHub 只保留这两个分支。直接在对应分支开发、检查和提交。
 
 通用功能与 bug 修复必须分别在两版对应分支实现和验证。定向移植公共计算、行情与界面代码，适配各版数据库和账号模型，不整分支覆盖另一版。交付时记录两版分支、提交及验证结果。
 
-本地 `origin` 统一指向公开仓库。多人版首次迁入采用当前源码快照，以公开仓库提交为父提交，不连接原私有仓库提交历史。两版使用独立本地数据库，切换分支不代表数据转换，不共用同一个 SQLite 文件。
+本地 `origin` 统一指向公开仓库。多人版首次迁入采用当前源码快照，以公开仓库提交为父提交，不连接原私有仓库提交历史。两版独立存储，切换分支不代表数据转换，不共用 SQLite 文件或 D1 数据库。
 
 所有网站开发及检查从 `web/` 运行。遵循当前版本的 `web/docs/setup.md` 与检查命令；单机版 Docker 需另行构建运行验证。根目录 Excel 流程独立；保留个人 SQLite、备份与快照，不提交真实密钥或数据。
 

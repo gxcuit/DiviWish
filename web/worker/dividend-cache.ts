@@ -47,8 +47,8 @@ export async function dailyDividend(db: SqliteDatabase, stock: StockRecord, sour
   // A database lease also deduplicates different Worker instances and users.
   const claim = await db.prepare("INSERT INTO public_dividend_cache(security_key,lease_token,lease_until) VALUES(?,?,?) " +
     "ON CONFLICT(security_key) DO UPDATE SET lease_token=excluded.lease_token,lease_until=excluded.lease_until " +
-    "WHERE public_dividend_cache.lease_until<=? AND (?=1 OR public_dividend_cache.retry_after<=?) " +
-    "AND (?=1 OR public_dividend_cache.cache_day IS NULL OR public_dividend_cache.cache_day<>?)")
+    "WHERE public_dividend_cache.lease_until<=? AND (CAST(? AS INTEGER)=1 OR public_dividend_cache.retry_after<=?) " +
+    "AND (CAST(? AS INTEGER)=1 OR public_dividend_cache.cache_day IS NULL OR public_dividend_cache.cache_day<>?)")
     .bind(key, token, now + 60_000, now, Number(force), now, Number(force), today).run();
   if (!claim.meta.changes) {
     const hit = !force && cached(await read());

@@ -44,7 +44,7 @@ Windows 同样支持 `run.cmd --rebuild`、`setup.cmd --reinstall`；Linux 对�
 
 ## 数据与配置
 
-启动器不覆盖现有 `.env.local`、`.dev.vars`，不复制示例配置覆盖用户配置。单机版沿用 `.local/standalone/` 或指定的 `DIVIDEND_DATABASE`；多人版沿用独立 `.local/accounts/`。正常启动仅执行各版本原有的本地数据库初始化或迁移，保留已有记录。
+启动器不覆盖现有 `.env.local`、`.dev.vars`，不复制示例配置覆盖用户配置。单机版默认沿用 `.local/standalone/` 或指定的 `DIVIDEND_DATABASE`；如显式配置 `DIVIDEND_DB_DRIVER=d1`，启动时会连接并初始化[单机版专用远程 D1](setup.md#切换到-cloudflare-d1可选)。多人版沿用独立 `.local/accounts/`。
 
 `backend/data/` 的旧 SQLite、备份、初始快照和根目录 Excel 流程保持独立。启动器不会创建 Cloudflare 资源、部署网站或迁移生产数据库。Windows 与 Linux 建议使用独立工作副本；切换平台不能复用已安装的原生二进制依赖，详见[跨平台构建](build.md)。
 
