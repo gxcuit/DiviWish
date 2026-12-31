@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
-import { DEFAULT_MARKET_SELECTION, MARKET_A_OPTIONS, MARKET_B_OPTIONS, resolveMarketSelection, type MarketSelection } from "../../../worker/market-indices";
+import { DEFAULT_MARKET_SELECTION, HK_DIVIDEND_LOW_VOLATILITY, MARKET_A_OPTIONS, MARKET_B_OPTIONS, resolveMarketSelection, type MarketSelection } from "../../../worker/market-indices";
 import type { MarketPoint, MarketSnapshot } from "../../../worker/market-types";
 import { api } from "../dividends/api";
 import { RelativeBollChart, ValueRegressionChart } from "./market-analysis";
@@ -110,6 +110,7 @@ export function MarketOverview() {
       <span className={styles.subtract} aria-hidden="true">−</span>
       <label>B · 基准指数<select aria-label="B 基准指数" value={selection.b.code} onChange={event => choose(selection.a.code, event.target.value)}>{MARKET_B_OPTIONS.map(option => <option key={option.code} value={option.code}>{option.name}</option>)}</select></label>
     </div>
+    {selection.b.code === HK_DIVIDEND_LOW_VOLATILITY && <p className={styles.asof}>B 采用中证港股通红利低波动全收益指数（港元）。收益差和比值按两地共同交易日计算，A 用人民币、B 用港元，不换汇。</p>}
     {error && <div className={styles.warning} role="alert">{error}{data && "；当前保留上次成功数据。"}</div>}
     {data?.warning && <div className={styles.warning} role="status">{data.warning}</div>}
     {!data && <div className={styles.empty} role="status">{loading ? <><RefreshCw className={styles.spinning} size={24} /><p>正在获取两条全收益指数历史…</p></> : <><Activity size={28} /><p>暂时无法展示市场数据</p><button className={styles.refresh} onClick={() => void load(selection, true)}>重新获取</button></>}</div>}
