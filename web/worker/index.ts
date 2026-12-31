@@ -16,7 +16,10 @@ export function createHandler(source: Providers = providers, market = new Market
   return async function handle(request: Request, env: Env): Promise<Response> {
     try {
       const url = new URL(request.url), path = url.pathname, method = request.method;
-      if (path === "/") return Response.redirect(new URL("/discovery", url), 302);
+      if (path === "/" || path === "/discovery" || path === "/discovery/" || path === "/discovery.html") {
+        url.pathname = "/watchlist";
+        return Response.redirect(url, 302);
+      }
       if (!path.startsWith("/api/")) return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
       protectWrites(request, env.APP_ORIGIN);
       const db = env.DB, store = portfolio(db);

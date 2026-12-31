@@ -46,7 +46,7 @@
 | 功能 | 你可以看到和操作的内容 |
 | --- | --- |
 | A 股、港股与沪深 ETF | 按名称或代码添加标的，自动识别市场和证券类型；按市场、板块和关键词筛选。 |
-| 自选与板块 | 点击星标加入自选，自定义板块；删除板块后，标的保留在“未分类”。 |
+| 自选与板块 | 自选显示全部已保存标的，可筛选“只看星标”或自定义板块；删除板块后，标的保留在“未分类”。 |
 | 行情与分红 | 查看价格、涨跌、分红确认状态和来源，刷新或手动核对年度／滚动分红。 |
 | 多种股息率口径 | 保存年度、滚动年度或自定义选择，设定目标股息率，查看对应目标价格。 |
 | ETF 派息观察 | 查看上一自然年和滚动12个月派息率、每份分红、登记日、除息日及发放日；区分已发放和待除息。 |
@@ -62,11 +62,11 @@
 
 以下截图来自当前版本，使用**临时演示数据**，不代表实时行情、实际持仓或分红预测。
 
-### 发现、自选与 BOLL 标签
+### 自选与 BOLL 标签
 
 股票与 ETF 放在同一张观察列表中，保留各自的派息口径、板块和关注状态。
 
-![发现页：A 股、港股、ETF 与日周月 BOLL 标签](web/docs/screenshots/discovery-desktop.png)
+![自选页：A 股、港股、ETF 与日周月 BOLL 标签](web/docs/screenshots/watchlist-desktop.png)
 
 ### ETF 派息详情与历史分位
 
@@ -88,8 +88,8 @@
 ### 手机浏览与除息日历
 
 <p align="center">
-  <img src="web/docs/screenshots/discovery-mobile.png" width="260" alt="手机发现页" />
-  <img src="web/docs/screenshots/watchlist-mobile.png" width="260" alt="手机自选页" />
+  <img src="web/docs/screenshots/watchlist-mobile.png" width="260" alt="手机自选列表" />
+  <img src="web/docs/screenshots/watchlist-starred-mobile.png" width="260" alt="手机自选列表：只看星标" />
   <img src="web/docs/screenshots/calendar-mobile.png" width="260" alt="手机除息日历，包含 ETF 日期" />
 </p>
 

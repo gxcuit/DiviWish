@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   turbopack: { root: path.resolve(__dirname) },
   devIndicators: false,
   ...(exporting ? {} : {
+    async redirects() {
+      return [{ source: "/discovery", destination: "/watchlist", permanent: false }];
+    },
     async rewrites() {
       return [{ source: "/api/:path*", destination: `${process.env.API_URL || "http://127.0.0.1:8787"}/api/:path*` }];
     },

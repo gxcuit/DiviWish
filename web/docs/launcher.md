@@ -15,7 +15,7 @@
 | 开发热更新 | `npm run dev` |
 | 已有构建直接预览 | `npm start` |
 
-第一次一键运行会检查 Node/npm，安装锁定依赖（包括构建所需的开发依赖与平台可选原生包，即使外部设置了 `NODE_ENV=production`），调用 `npm run build` 的 webpack 静态导出，然后在一个进程中提供网页和 API。默认地址为 http://localhost:3000/discovery，按 Ctrl+C 停止。单机版直接使用；多人版保留邮箱／LinuxDO 本地登录流程，首次本地配置按原有规则初始化。
+第一次一键运行会检查 Node/npm，安装锁定依赖（包括构建所需的开发依赖与平台可选原生包，即使外部设置了 `NODE_ENV=production`），调用 `npm run build` 的 webpack 静态导出，然后在一个进程中提供网页和 API。默认地址为 http://localhost:3000/watchlist，按 Ctrl+C 停止。单机版直接使用；多人版保留邮箱／LinuxDO 本地登录流程，首次本地配置按原有规则初始化。
 
 脚本可从其他工作目录调用，支持项目路径含空格。Linux 脚本固定 LF 换行并设置可执行权限，Windows 脚本按 CRLF 检出；Git 配置位于 `web/.gitattributes`。
 

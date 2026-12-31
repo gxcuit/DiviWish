@@ -98,13 +98,13 @@ async function main() {
   const publicEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith("NEXT_PUBLIC_")).sort(([a], [b]) => a.localeCompare(b)));
   const buildKey = fingerprint(["src", "public", "next.config.ts", "next.config.js", "next.config.mjs", "postcss.config.mjs", "tsconfig.json", "package.json", "package-lock.json", "scripts/build.mjs", ".env", ".env.local", ".env.production", ".env.production.local"], JSON.stringify({ installKey, node: process.versions.node, publicEnv, nodeEnv: process.env.NODE_ENV }));
   const saved = readJson(buildFile);
-  const complete = saved?.key === buildKey && Array.isArray(saved.files) && saved.files.includes("discovery.html") && saved.files.every(file => existsSync(path.join(root, "out", file)));
+  const complete = saved?.key === buildKey && Array.isArray(saved.files) && saved.files.includes("watchlist.html") && saved.files.every(file => existsSync(path.join(root, "out", file)));
   if (install || flags.has("--rebuild") || !complete) {
     console.log("正在构建静态页面（webpack）…");
     remove(buildFile);
     run([npm, "run", "build"]);
     const output = files(path.join(root, "out")).map(file => path.relative(path.join(root, "out"), file));
-    if (!output.includes("discovery.html")) throw new Error("构建未生成发现页，未继续启动。");
+    if (!output.includes("watchlist.html")) throw new Error("构建未生成自选页，未继续启动。");
     writeFileSync(buildFile, JSON.stringify({ key: buildKey, files: output }));
   } else console.log("源码与构建配置未变化，复用已有静态页面。");
   if (flags.has("--prepare")) { console.log("安装与构建已完成，可以运行 run.cmd / run.sh 启动。"); return; }

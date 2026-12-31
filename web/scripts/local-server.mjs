@@ -16,7 +16,7 @@ export async function startLocalServer({ port = 8787, host = "127.0.0.1", databa
     }
   }
   const assetRoot = path.join(root, "out");
-  if (assets && !(await stat(path.join(assetRoot, "discovery.html")).catch(() => null))?.isFile()) {
+  if (assets && !(await stat(path.join(assetRoot, "watchlist.html")).catch(() => null))?.isFile()) {
     throw new Error("缺少构建文件，请先在 web/ 运行 npm run build，再运行 npm start");
   }
   const db = await openDatabase(databaseEnv, database);

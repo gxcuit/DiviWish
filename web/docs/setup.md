@@ -12,7 +12,7 @@ Windows、Linux 和 WSL 统一使用 `npm run build` 构建 webpack 静态页面
 - **Linux / WSL**：进入 `web/` 后运行 `./run.sh`（也可用 `sh run.sh`）。
 - **两个系统的通用命令**：在 `web/` 运行 `npm run launch`。
 
-首次运行自动用 `npm ci` 安装锁文件对应的依赖、执行统一 webpack 静态构建，然后启动网页与 API。打开终端显示的地址，默认 [http://localhost:3000/discovery](http://localhost:3000/discovery)。按 `Ctrl+C` 停止。
+首次运行自动用 `npm ci` 安装锁文件对应的依赖、执行统一 webpack 静态构建，然后启动网页与 API。打开终端显示的地址，默认 [http://localhost:3000/watchlist](http://localhost:3000/watchlist)。按 `Ctrl+C` 停止。
 
 以后运行会复用未变化的依赖与静态页面；依赖锁文件或平台改变时重新安装，前端源码、构建配置或环境文件改变时重新构建。端口被占用或当前工作目录已有启动器运行时会说明原因并停止，不终止现有进程。安装或构建失败时不继续启动。
 
@@ -31,7 +31,7 @@ npm run build
 npm start
 ```
 
-打开 [http://localhost:3000/discovery](http://localhost:3000/discovery)。`npm start` 由一个 Node 进程同时提供静态页面和单机 API（默认使用 SQLite），默认仅监听本机 `127.0.0.1:3000`。按 `Ctrl+C` 停止，再次运行 `npm start` 会读取原数据库。修改网站源码后重新执行 `npm run build`。
+打开 [http://localhost:3000/watchlist](http://localhost:3000/watchlist)。`npm start` 由一个 Node 进程同时提供静态页面和单机 API（默认使用 SQLite），默认仅监听本机 `127.0.0.1:3000`。按 `Ctrl+C` 停止，再次运行 `npm start` 会读取原数据库。修改网站源码后重新执行 `npm run build`。
 
 开发时使用：
 
@@ -41,7 +41,9 @@ npm run dev
 
 开发模式同时启动 Next.js（3000）和 Node API（8787），支持页面热更新。开发与构建后运行使用同一单机数据库。Windows / Linux 的一键入口启动构建后的页面；需要开发热更新时显式运行 `npm run dev`。
 
-默认使用 SQLite，首次运行自动创建 `.local/standalone/diviwish.sqlite3`，默认包含招商银行（600036）与红利ETF华泰柏瑞（510880），并提供“未分类”“银行”“ETF”板块；默认标的不预填行情和分红。在“发现”中添加股票，输入代码或名称，获取价格与股息并核对后保存；点击星标加入自选。点击股票可查看详情、调整股息率口径和网格；“我的”可管理数据及刷新行情。关闭或更换浏览器不会丢失已保存数据。
+默认使用 SQLite，首次运行自动创建 `.local/standalone/diviwish.sqlite3`，默认包含招商银行（600036）与红利ETF华泰柏瑞（510880），并提供“未分类”“银行”“ETF”板块；默认标的不预填行情和分红。在“自选”中点击“＋”，输入代码或名称，获取价格与股息并核对后保存。默认显示全部已保存标的，点击星星标记重点关注的标的，再用“只看星标”筛选。取消星标不会删除标的。点击股票可查看详情、调整股息率口径和网格；“我的”可管理数据及刷新行情。关闭或更换浏览器不会丢失已保存数据。
+
+旧书签仍可使用：`/discovery` 转到 `/watchlist`，`/discovery?view=watchlist` 会开启“只看星标”，其他页面的 `view` 参数保持有效。
 
 实时搜索、价格、分红、汇率和历史数据查询需要联网。网络失败时保留已存数据，仍可查看或手动维护；本地数据库不等于离线行情服务。
 
@@ -59,7 +61,7 @@ npm run dev
 | `HOST` | `127.0.0.1` | `npm start` 的监听地址；开发服务固定仅监听本机 |
 | `APP_ORIGIN` | 自动使用本机请求来源 | 指定局域网或反向代理实际访问来源，如 `http://192.168.1.10:3000`，不带路径或末尾斜杠 |
 
-例如换端口时，在 `.env.local` 写入 `WEB_PORT=3100`，再运行 `npm start`，访问 [http://localhost:3100/discovery](http://localhost:3100/discovery)。只运行后端可用 `npm run backend`。
+例如换端口时，在 `.env.local` 写入 `WEB_PORT=3100`，再运行 `npm start`，访问 [http://localhost:3100/watchlist](http://localhost:3100/watchlist)。只运行后端可用 `npm run backend`。
 
 ### 切换到 Cloudflare D1（可选）
 
@@ -90,7 +92,7 @@ D1_API_TOKEN=你的API令牌
 docker compose up -d --build
 ```
 
-打开 [http://localhost:3000/discovery](http://localhost:3000/discovery)。Compose 默认只将端口发布到宿主机回环地址，并将 `/data` 挂载到命名卷 `diviwish-data`（实际卷名带 Compose 项目前缀）。容器内数据库为 `/data/diviwish.sqlite3`；重启、重建镜像和重新创建容器会保留数据。
+打开 [http://localhost:3000/watchlist](http://localhost:3000/watchlist)。Compose 默认只将端口发布到宿主机回环地址，并将 `/data` 挂载到命名卷 `diviwish-data`（实际卷名带 Compose 项目前缀）。容器内数据库为 `/data/diviwish.sqlite3`；重启、重建镜像和重新创建容器会保留数据。
 
 ```sh
 docker compose logs -f          # 查看日志，Ctrl+C 退出日志

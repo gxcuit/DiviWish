@@ -24,4 +24,4 @@ function start(args) {
 start([path.join(root, "scripts/backend.mjs")]);
 start([path.join(root, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", process.env.WEB_PORT || "3000"]);
 process.on("SIGINT", () => stop()); process.on("SIGTERM", () => stop());
-console.log(`\nDiviWish: http://localhost:${process.env.WEB_PORT || "3000"}/discovery\n单机版 · 无需登录\n`);
+console.log(`\nDiviWish: http://localhost:${process.env.WEB_PORT || "3000"}/watchlist\n单机版 · 无需登录\n`);

@@ -45,8 +45,19 @@ try {
   await access(path.join(packaged, ".local/standalone/diviwish.sqlite3"));
   const health = await (await request("/api/health")).json();
   assert.equal(health.database, "sqlite"); assert.equal(health.mode, "standalone");
-  assert.equal((await request("/discovery")).status, 200);
-  const html = await (await request("/discovery")).text();
+  for (const route of ["/", "/discovery", "/discovery/", "/discovery.html", "/discovery?view=watchlist", "/discovery?view=market", "/discovery?view=income", "/discovery?view=calendar", "/discovery?view=settings"]) {
+    const response = await request(route);
+    assert.equal(response.status, 200, route);
+    assert.equal(new URL(response.url).pathname, "/watchlist", route);
+    assert.equal(new URL(response.url).search, new URL(route, response.url).search, route);
+  }
+  const html = await (await request("/watchlist")).text();
+  const nav = html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)?.[1] ?? "";
+  assert.match(html, /<h1>自选<\/h1>/);
+  assert.equal(nav.match(/自选/g)?.length, 1);
+  assert.equal(nav.match(/<button\b/g)?.length, 5);
+  assert.doesNotMatch(html, /发现/);
+  assert.match(html, /只看星标/);
   assert.match(html, /DiviWish/); assert.doesNotMatch(html, /LinuxDO|退出登录|修改登录密码/);
   for (const route of ["/login", "/register", "/reset-password", "/api/auth/session", "/api/auth/login", "/api/auth/register", "/api/auth/linuxdo/start"]) {
     assert.equal((await request(route)).status, 404, route);

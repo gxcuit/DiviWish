@@ -24,7 +24,7 @@ npm run build
 npm start
 ```
 
-访问 [http://localhost:3000/discovery](http://localhost:3000/discovery)。此方式只需一个 3000 端口的进程，不需要额外启动 8787 后端。`Ctrl+C` 停止后，用同一启动命令即可再次运行；源码没有变化时复用 `out/`，无需重新构建。
+访问 [http://localhost:3000/watchlist](http://localhost:3000/watchlist)。此方式只需一个 3000 端口的进程，不需要额外启动 8787 后端。`Ctrl+C` 停止后，用同一启动命令即可再次运行；源码没有变化时复用 `out/`，无需重新构建。
 
 `npm run build` 与 `npm run build:webpack` 均调用 `scripts/build.mjs`，脚本设置静态导出并显式使用 `next build --webpack`，与 Windows、Linux、Docker 及完整检查的构建阶段一致。无需手写 `DIVIWISH_STATIC_EXPORT` 或绕过 npm 入口。
 
@@ -44,11 +44,11 @@ curl -fsS http://127.0.0.1:3000/api/health
 启动后检查：
 
 ```sh
-curl -I http://127.0.0.1:3000/discovery
+curl -I http://127.0.0.1:3000/watchlist
 curl -fsS http://127.0.0.1:3000/api/health
 ```
 
-单机版发现页应返回 200，健康接口应报告 `status: ok`、`database: sqlite`、`mode: standalone`。多人版需继续验证登录和账号 API。页面已在浏览器打开时，刷新以加载最新构建；健康接口正常只能说明后端可用，不能证明页面包含最新改动。
+单机版自选页应返回 200，健康接口应报告 `status: ok`、`database: sqlite`、`mode: standalone`。多人版需继续验证登录和账号 API。页面已在浏览器打开时，刷新以加载最新构建；健康接口正常只能说明后端可用，不能证明页面包含最新改动。
 
 ## 已遇到的环境问题
 

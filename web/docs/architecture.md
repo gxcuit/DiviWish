@@ -10,7 +10,7 @@
                  → 固定的公开行情、分红、汇率、历史数据接口
 ```
 
-页面直接渲染看板，没有登录、注册、密码重置、验证码、OAuth 或会话接口。数据库只有单人股票、自选标记、板块及元数据，不包含用户归属或账号表。浏览器只保留界面临时状态，业务数据不依赖 localStorage。
+页面直接渲染看板，没有登录、注册、密码重置、验证码、OAuth 或会话接口。数据库只有单人股票、星标、板块及元数据，不包含用户归属或账号表。浏览器只保留界面临时状态，业务数据不依赖 localStorage。
 
 开发模式由 `npm run dev` 同时启动 Next.js（3000）和 Node API（8787），Next.js 将 `/api/*` 代理至 API。构建后由同一个 Node 进程提供静态页面和 API；运行时使用 Node 24 内置 SQLite 或 fetch，无需第三方 npm 数据库包或 Python。
 
@@ -18,7 +18,7 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| `src/app/discovery/page.tsx` | 直接进入股息看板 |
+| `src/app/watchlist/page.tsx` | 自选看板，默认展示全部已保存标的，按 `watched` 筛星标 |
 | `src/features/dividends/` | 业务界面、同源 API 调用和类型 |
 | `worker/index.ts` | API 路由，沿用历史目录名但由 Node 执行 |
 | `worker/portfolio.ts`、`database.ts` | 单人股票、板块及元数据持久化 |

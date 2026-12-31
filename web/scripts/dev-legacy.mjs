@@ -32,4 +32,4 @@ start(python, ["-m", "backend.app"]);
 start(process.execPath, [path.join(root, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", "3000"]);
 process.on("SIGINT", () => stop());
 process.on("SIGTERM", () => stop());
-console.log("\nDividend dashboard: http://localhost:3000/discovery\nPress Ctrl+C to stop both services.\n");
+console.log("\nDividend dashboard: http://localhost:3000/watchlist\nPress Ctrl+C to stop both services.\n");

@@ -40,7 +40,7 @@ export function SectorManager({ onChange }: { onChange: () => Promise<void> }) {
   }
 
   return <div className={styles.manager}>
-    <p className={styles.hint}>管理现有板块，删除板块会将股票移到“未分类”，不会删除股票、自选或个股网格设置。</p>
+    <p className={styles.hint}>管理现有板块，删除板块会将股票移到“未分类”，不会删除股票、星标或个股网格设置。</p>
     <form className={styles.addSector} onSubmit={add}><label>新增板块<input required maxLength={30} placeholder="输入板块名称" value={name} onChange={event => setName(event.target.value)} /></label><button className={styles.primary} disabled={busy}>新增</button></form>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {message && <p className={styles.success} role="status">{message}</p>}

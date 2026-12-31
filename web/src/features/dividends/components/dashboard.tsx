@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Activity, CalendarDays, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, Circle, CirclePlus, Database, Menu, RefreshCw, Search, Settings2, Sprout, Star, UserRound, X } from "lucide-react";
+import { Activity, CalendarDays, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, CirclePlus, Database, RefreshCw, Search, Settings2, Sprout, Star, UserRound, X } from "lucide-react";
 import type { GridSettings, Stock, StockDetail, StockPreview, StocksResponse, YieldBasisSettings } from "../types";
 import styles from "./dashboard.module.css";
 import { StockAutocomplete, type StockSuggestion } from "./stock-autocomplete";
@@ -22,9 +22,8 @@ import { BollLegend, StockBollTags } from "./stock-boll-tags";
 
 import { MarketOverview } from "../../market/market-overview";
 
-type View = "discovery" | "watchlist" | "income" | "calendar" | "settings" | "market";
+type View = "watchlist" | "income" | "calendar" | "settings" | "market";
 const navigation = [
-  { key: "discovery", label: "发现", icon: Circle },
   { key: "watchlist", label: "自选", icon: Star },
   { key: "market", label: "市场", icon: Activity },
   { key: "income", label: "收益", icon: ChartNoAxesCombined },
@@ -58,7 +57,7 @@ function StockRow({ stock, onOpen, onWatch }: { stock: Stock; onOpen: (stock: St
       </span>
       <span className={styles.stockQuote}><strong>{currency(stock)}{number(stock.price)}</strong><span title={yieldLabels[stock.yield_basis || "annual"]} className={`${styles.yieldBadge} ${styles[stock.status]}`}>{percent(stock.selected_yield)}</span></span>
     </button>
-    <button className={`${styles.starButton} ${stock.watched ? styles.watched : ""}`} onClick={() => onWatch(stock)} aria-label={`${stock.watched ? "取消自选" : "加入自选"}${stock.name}`} aria-pressed={stock.watched}><Star size={17} fill={stock.watched ? "currentColor" : "none"} /></button>
+    <button className={`${styles.starButton} ${stock.watched ? styles.watched : ""}`} onClick={() => onWatch(stock)} aria-label={`${stock.watched ? "取消星标" : "加星标"}${stock.name}`} aria-pressed={stock.watched}><Star size={17} fill={stock.watched ? "currentColor" : "none"} /></button>
   </div>;
 }
 
@@ -208,7 +207,8 @@ function StockForm({ stock, sectors, onSave, onClose }: { stock: Stock | null; s
 
 export function Dashboard() {
   const [data, setData] = useState<StocksResponse | null>(null);
-  const [view, setView] = useState<View>("discovery");
+  const [view, setView] = useState<View>("watchlist");
+  const [starredOnly, setStarredOnly] = useState(false);
   const [sector, setSector] = useState("全部");
   const [market, setMarket] = useState("all");
   const [search, setSearch] = useState("");
@@ -283,18 +283,38 @@ export function Dashboard() {
     let active = true;
     api<StocksResponse>("/stocks").then(response => { if (active) setData(response); }).catch(failure => { if (active) setError(failure.message); });
     const updateView = () => {
-      const selected = new URLSearchParams(window.location.search).get("view");
-      setView(["watchlist", "market", "income", "calendar", "settings"].includes(selected || "") ? selected as View : "discovery");
+      const query = new URLSearchParams(window.location.search);
+      const selected = query.get("view");
+      const next = navigation.find(item => item.key === selected)?.key ?? "watchlist";
+      setView(next);
+      // Old /discovery?view=watchlist bookmarks showed only starred records.
+      if (next === "watchlist") setStarredOnly(selected === "watchlist" || query.get("starred") === "1");
     };
     updateView();
     window.addEventListener("popstate", updateView);
     return () => { active = false; window.removeEventListener("popstate", updateView); };
   }, []);
 
+  function watchlistPath(starred: boolean) {
+    return starred ? "/watchlist?starred=1" : "/watchlist";
+  }
+
+  function filterStars(starred: boolean) {
+    setStarredOnly(starred);
+    window.history.replaceState(null, "", watchlistPath(starred));
+  }
+
+  function resetFilters() {
+    setSector("全部");
+    setSearch("");
+    setMarket("all");
+    filterStars(false);
+  }
+
   function navigate(next: View) {
     setView(next);
     setDetail(null);
-    window.history.pushState(null, "", next === "discovery" ? "/discovery" : `/discovery?view=${next}`);
+    window.history.pushState(null, "", next === "watchlist" ? watchlistPath(starredOnly) : `/watchlist?view=${next}`);
     window.scrollTo({ top: 0 });
   }
 
@@ -359,22 +379,28 @@ export function Dashboard() {
   const stocks = data?.stocks || [];
   const databaseLabel = !data ? "数据库连接中" : data.meta.database === "d1" ? "Cloudflare D1" : "本地 SQLite";
   const sectors = data?.sectors || [];
-  const filtered = stocks.filter(stock => (market === "all" || stock.market === market) && (sector === "全部" || stock.sector === sector) && (!search || `${stock.name}${stock.code}`.includes(search.trim())) && (view !== "watchlist" || stock.watched));
+  const starredCount = stocks.filter(stock => stock.watched).length;
+  const filtered = stocks.filter(stock =>
+    (!starredOnly || stock.watched) &&
+    (market === "all" || stock.market === market) &&
+    (sector === "全部" || stock.sector === sector) &&
+    `${stock.name}${stock.code}`.includes(search.trim())
+  );
   const allFiltered = stocks.filter(stock => market === "all" || stock.market === market);
   const ranked = [...allFiltered].sort((first, second) => (sort === "percentile" ? second.percentile ?? -1 : second.selected_yield ?? -1) - (sort === "percentile" ? first.percentile ?? -1 : first.selected_yield ?? -1));
   const available = allFiltered.filter(stock => stock.selected_yield !== null);
   const average = available.length ? available.reduce((total, stock) => total + (stock.selected_yield || 0), 0) / available.length : null;
   const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
   const events = calendarEvents(stocks, monthPrefix);
-  const title = navigation.find(item => item.key === view)?.label || "发现";
-  const matchingCount = filtered.length;
+  const title = navigation.find(item => item.key === view)?.label || "自选";
+  const noStars = starredOnly && starredCount === 0;
   const marketControls = <div className={styles.marketControls} role="group" aria-label="市场筛选">{[["all", "全部市场"], ["A", "A 股 / ETF"], ["HK", "港股"]].map(([key, label]) => <button key={key} aria-pressed={market === key} className={market === key ? styles.marketActive : ""} onClick={() => setMarket(key)}>{label}</button>)}</div>;
 
   return <BollProvider><main className={styles.shell}>
     <div className={styles.brand}><span className={styles.brandIcon}><Sprout size={22} aria-hidden="true" /></span><strong>DiviWish <span>息望</span></strong><small>每一笔股息都是未来的希望</small></div>
     <header className={styles.header}><div className={styles.headerActions}>
       {view !== "market" && <button aria-label="刷新行情与股息" title="刷新行情与股息" onClick={() => refresh()} disabled={busy}><RefreshCw size={18} className={busy ? styles.spinning : ""} /></button>}
-      <button aria-label="筛选与搜索" aria-expanded={showTools} onClick={() => setShowTools(!showTools)}><Menu size={19} /></button>
+      {view === "watchlist" && <button aria-label="筛选与搜索" aria-expanded={showTools} onClick={() => setShowTools(!showTools)}><Search size={19} /></button>}
       <button className={styles.addButton} aria-label="添加标的" onClick={() => setForm({ stock: null })}><CirclePlus size={18} /></button>
     </div><h1>{title}</h1></header>
 
@@ -382,28 +408,49 @@ export function Dashboard() {
       {error && <div className={styles.error} role="alert"><span>{view === "market" && "标的数据："}{error}{!data && " 请在 web 目录运行 run.cmd 启动前后端。"}</span><button aria-label="关闭错误提示" onClick={() => setError("")}><X size={16} /></button></div>}
       {notice && <div className={styles.notice} role="status"><Check size={16} /><span>{notice}</span><button aria-label="关闭通知" onClick={() => setNotice("")}><X size={16} /></button></div>}
 
-      {showTools && <section className={styles.tools} aria-label="筛选工具"><label className={styles.search}><Search size={17} /><input aria-label="搜索股票" placeholder="搜索股票名称或代码" value={search} onChange={event => { setSearch(event.target.value); setSector("全部"); }} /></label>{marketControls}<div className={styles.toolLinks}><button onClick={() => navigate("settings")}><Settings2 size={15} />数据与设置</button></div><p className={styles.muted}>行情日期 {data?.meta.quote_date || "待获取"} · {stocks.length} 支标的 · 手动刷新后仍以行情日期为准</p></section>}
+      {view === "watchlist" && showTools && <section className={styles.tools} aria-label="筛选工具"><label className={styles.search}><Search size={17} /><input aria-label="搜索股票" placeholder="搜索已保存的名称或代码" value={search} onChange={event => { setSearch(event.target.value); setSector("全部"); }} /></label>{marketControls}<div className={styles.toolLinks}><button onClick={() => navigate("settings")}><Settings2 size={15} />数据与设置</button></div><p className={styles.muted}>行情日期 {data?.meta.quote_date || "待获取"} · {stocks.length} 支标的 · 手动刷新后仍以行情日期为准</p></section>}
 
-      {(view === "discovery" || view === "watchlist") && <>
-        <div className={styles.sectorBar}><div className={styles.sectors} role="group" aria-label="行业分类">{[...sectors, "全部"].map(item => <button key={item} aria-pressed={sector === item} className={sector === item ? styles.activeSector : ""} onClick={() => setSector(item)}>{item}</button>)}</div><button className={styles.sectorManageButton} aria-label="板块管理" onClick={() => setManagingSectors(true)}><Settings2 size={15} />管理</button></div>
-        {!data && !error ? <div className={styles.empty}><RefreshCw className={styles.spinning} size={22} /><p>正在读取股息数据…</p></div> : matchingCount > 0 ? <><section className={styles.stockList} aria-label="股票列表">{filtered.map(stock => <StockRow key={stock.id} stock={stock} onOpen={openStock} onWatch={watch} />)}</section><BollLegend /></> : <div className={styles.empty}><Star size={30} /><h2>{view === "watchlist" ? "这里还没有自选股票" : "没有符合条件的股票"}</h2><p>{view === "watchlist" ? "在发现页点击星标，把关注的股息收入留在这里。" : "换一个板块或清除筛选试试。"}</p><button className={styles.primaryButton} onClick={() => { setSector("全部"); setSearch(""); setMarket("all"); if (view === "watchlist") navigate("discovery"); }}>查看全部股票</button></div>}
+      {view === "watchlist" && <>
+        <div className={styles.sectorBar}>
+          <button className={styles.starFilter} aria-pressed={starredOnly} onClick={() => filterStars(!starredOnly)}>
+            <Star size={14} fill={starredOnly ? "currentColor" : "none"} />只看星标
+          </button>
+          <div className={styles.sectors} role="group" aria-label="行业分类">
+            {["全部", ...sectors].map(item => <button key={item} aria-pressed={sector === item} className={sector === item ? styles.activeSector : ""} onClick={() => setSector(item)}>{item}</button>)}
+          </div>
+          <button className={styles.sectorManageButton} aria-label="板块管理" onClick={() => setManagingSectors(true)}><Settings2 size={15} />管理</button>
+        </div>
+        {!data ? !error && <div className={styles.empty}><RefreshCw className={styles.spinning} size={22} /><p>正在读取股息数据…</p></div>
+          : filtered.length > 0 ? <>
+            <section className={styles.stockList} aria-label="股票列表">
+              {filtered.map(stock => <StockRow key={stock.id} stock={stock} onOpen={openStock} onWatch={watch} />)}
+            </section>
+            <BollLegend />
+          </> : !stocks.length ? <div className={styles.empty}>
+            <h2>还没有添加标的</h2>
+            <button className={styles.primaryButton} onClick={() => setForm({ stock: null })}>添加第一支股票或 ETF</button>
+          </div> : <div className={styles.empty}>
+            <h2>{noStars ? "还没有星标标的" : "没有符合条件的标的"}</h2>
+            <p>{noStars ? "点击标的旁的星星，标记重点关注的股票或 ETF。" : "换一个板块或清除筛选试试。"}</p>
+            <button className={styles.primaryButton} onClick={resetFilters}>查看全部标的</button>
+          </div>}
       </>}
 
 
       {view === "market" && <MarketOverview />}
 
-      {view === "income" && <>{marketControls}<div className={styles.summaryCards}><div><span>平均选用股息率</span><strong>{percent(average)}</strong><small>{available.length} 支有有效数据的标的</small></div><div><span>达到目标</span><strong>{allFiltered.filter(stock => stock.status === "green").length}<small> 支</small></strong><small>按你设定的目标股息率</small></div><div><span>自选标的</span><strong>{stocks.filter(stock => stock.watched).length}<small> 支</small></strong><small>保存在{databaseLabel}</small></div></div><div className={styles.sectionHeading}><h2>股息率排行</h2><select aria-label="排行排序" value={sort} onChange={event => setSort(event.target.value)}><option value="yield">按选用股息率</option><option value="percentile">按历史分位</option></select></div><section className={styles.panel}>{ranked.map((stock, index) => <button className={styles.rankRow} key={stock.id} onClick={() => openStock(stock)}><span className={styles.rankNumber}>{index + 1}</span><span className={styles.rankIdentity}><strong>{stock.name}</strong><small>{stock.instrument_type === "etf" ? "ETF" : stock.market === "HK" ? "港股" : "A股"} · {stock.sector}</small></span><span><strong>{percent(stock.selected_yield)}</strong><small>{stock.instrument_type === "etf" ? `${stock.yield_basis === "annual" ? "年度" : stock.yield_basis === "custom" ? "自定义估算" : "滚动"}派息率历史分位 ${percent(stock.percentile)}`  : `${yieldLabels[stock.yield_basis || "annual"]}历史分位 ${percent(stock.percentile)}`}</small></span><ChevronRight size={15} /></button>)}</section><h2 className={styles.subheading}>A/H 股息对比</h2><div className={styles.tableWrap}><table className={styles.gridTable}><thead><tr><th>港股标的</th><th>税前股息率</th><th>港户口径</th><th>港股通口径</th><th>A/H 溢价</th></tr></thead><tbody>{stocks.filter(stock => stock.market === "HK").map(stock => <tr key={stock.id}><th>{stock.name}</th><td>{percent(stock.dividend_yield)}</td><td>{percent(stock.hk_net_yield)}</td><td>{percent(stock.connect_yield)}</td><td>{percent(stock.ah_premium)}</td></tr>)}</tbody></table></div><p className={styles.muted}>A/H 对比固定使用年度股息率，沿用表格中的税后折算系数和汇率，不代表个人实际税负；本页不估算未录入的持仓收益。</p></>}
+      {view === "income" && <>{marketControls}<div className={styles.summaryCards}><div><span>平均选用股息率</span><strong>{percent(average)}</strong><small>{available.length} 支有有效数据的标的</small></div><div><span>达到目标</span><strong>{allFiltered.filter(stock => stock.status === "green").length}<small> 支</small></strong><small>按你设定的目标股息率</small></div><div><span>星标标的</span><strong>{starredCount}<small> 支</small></strong><small>保存在{databaseLabel}</small></div></div><div className={styles.sectionHeading}><h2>股息率排行</h2><select aria-label="排行排序" value={sort} onChange={event => setSort(event.target.value)}><option value="yield">按选用股息率</option><option value="percentile">按历史分位</option></select></div><section className={styles.panel}>{ranked.map((stock, index) => <button className={styles.rankRow} key={stock.id} onClick={() => openStock(stock)}><span className={styles.rankNumber}>{index + 1}</span><span className={styles.rankIdentity}><strong>{stock.name}</strong><small>{stock.instrument_type === "etf" ? "ETF" : stock.market === "HK" ? "港股" : "A股"} · {stock.sector}</small></span><span><strong>{percent(stock.selected_yield)}</strong><small>{stock.instrument_type === "etf" ? `${stock.yield_basis === "annual" ? "年度" : stock.yield_basis === "custom" ? "自定义估算" : "滚动"}派息率历史分位 ${percent(stock.percentile)}`  : `${yieldLabels[stock.yield_basis || "annual"]}历史分位 ${percent(stock.percentile)}`}</small></span><ChevronRight size={15} /></button>)}</section><h2 className={styles.subheading}>A/H 股息对比</h2><div className={styles.tableWrap}><table className={styles.gridTable}><thead><tr><th>港股标的</th><th>税前股息率</th><th>港户口径</th><th>港股通口径</th><th>A/H 溢价</th></tr></thead><tbody>{stocks.filter(stock => stock.market === "HK").map(stock => <tr key={stock.id}><th>{stock.name}</th><td>{percent(stock.dividend_yield)}</td><td>{percent(stock.hk_net_yield)}</td><td>{percent(stock.connect_yield)}</td><td>{percent(stock.ah_premium)}</td></tr>)}</tbody></table></div><p className={styles.muted}>A/H 对比固定使用年度股息率，沿用表格中的税后折算系数和汇率，不代表个人实际税负；本页不估算未录入的持仓收益。</p></>}
 
       {view === "calendar" && <><div className={styles.calendarHeading}><button aria-label="上个月" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={20} /></button><h2>{month.getFullYear()} 年 {month.getMonth() + 1} 月</h2><button aria-label="下个月" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={20} /></button></div><section className={styles.calendar}><div className={styles.calendarWeek}>{["日", "一", "二", "三", "四", "五", "六"].map(day => <span key={day}>{day}</span>)}</div><div className={styles.calendarDays}>{Array.from({ length: month.getDay() }, (_, index) => <span key={`pad-${index}`} />)}{Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, index) => { const day = index + 1; const dayEvents = events.filter(stock => Number(stock.ex_dividend_date?.slice(8)) === day); return <div className={`${styles.calendarDay} ${dayEvents.length ? styles.eventDay : ""}`} key={day}><span>{day}</span>{dayEvents.length > 0 && <button aria-label={`${day}日${dayEvents.length}笔除息`} onClick={() => openStock(dayEvents[0])}>{dayEvents.length} 笔除息</button>}</div>; })}</div></section><div className={styles.sectionHeading}><h2>本月除息</h2><span>{events.length} 笔</span></div><section className={styles.panel}>{events.length ? events.map(stock => <button className={styles.eventRow} key={`${stock.id}:${stock.ex_dividend_date}`} onClick={() => openStock(stock)}><span className={styles.eventDate}>{stock.ex_dividend_date?.slice(5)}</span><span><strong>{stock.name}</strong><small>{stock.code} · {stock.instrument_type === "etf" ? "ETF" : stock.market === "HK" ? "港股" : "A股"}</small></span><span className={styles.eventYield}>{percent(stock.selected_yield)}<ChevronRight size={15} /></span></button>) : <div className={styles.empty}><CalendarDays size={28} /><p>本月暂无已记录的除息日</p><small>仅展示已导入或已核实的日期，不推测未来排期。</small></div>}</section><button className={styles.textButton} onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>回到本月</button></>}
 
-      {view === "settings" && <><section className={styles.profile}><div><UserRound size={27} /></div><h2>我的股息观察</h2><p>慢慢积累，让时间带来回报</p><span>单机版 · {databaseLabel}</span></section><section className={styles.panel}><div className={styles.settingsRow}><Database size={20} /><span><strong>股票数据库</strong></span><span>{stocks.filter(stock => stock.watched).length} 支自选</span></div><button className={styles.settingsRow} disabled={busy} onClick={() => refresh()}><RefreshCw size={20} /><span><strong>刷新行情、股息与汇率</strong><small>{busy ? "正在更新，请稍候…" : `行情日期 ${data?.meta.quote_date || "待获取"}`}</small></span><ChevronRight size={17} /></button></section><section className={styles.explanation}><h3>数据与计算口径</h3><p>境内 ETF 默认采用滚动12个月已除息分红 ÷ 当前场内价格；年度采用上一自然年。待除息分红仅列入明细和日历。ETF 历史分位及对应价格跟随所选口径，至少60个有效样本；年度采用各历史日上一完整自然年派息。滚动窗口可能受年度派息日期变化影响，出现重叠或空档。</p><p>年度股息率 = 最新已披露完整年度每股现金股息 ÷ 当前价格。滚动年度沿用最近报告期向前一年的分红合计。</p><p>历史分位跟随各股票已保存的股息率口径，为近五年有效日该口径股息率 ≤ 当前选用股息率的比例；年度与滚动年度按当时已披露分红计算，公告后下一交易日生效。自定义使用已保存的每股股息换算至股价币种，再除以历史收盘价，属于固定股息估算回溯，不代表历史实际分红。股息率随报价变化，已保存的股息金额保持不变。</p><p>🟢 达到目标；🔵 差目标不超过 0.25 个百分点；🟠 差目标不超过 0.30 个百分点；其余为普通观察。</p><p>导入时间：{data?.meta.imported_at || "—"}<br />最近行情刷新：{data?.meta.last_refresh || "尚未刷新"}<br />HKD → CNY：{number(data?.meta.fx_rate ?? null, 4)}</p><p>刷新获取价格、汇率及已披露完整年度和滚动股息。单项失败保留原值并提示；也可在个股编辑中人工维护。</p></section></>}
+      {view === "settings" && <><section className={styles.profile}><div><UserRound size={27} /></div><h2>我的股息观察</h2><p>慢慢积累，让时间带来回报</p><span>单机版 · {databaseLabel}</span></section><section className={styles.panel}><div className={styles.settingsRow}><Database size={20} /><span><strong>股票数据库</strong></span><span>{stocks.length} 支自选 · {starredCount} 支星标</span></div><button className={styles.settingsRow} disabled={busy} onClick={() => refresh()}><RefreshCw size={20} /><span><strong>刷新行情、股息与汇率</strong><small>{busy ? "正在更新，请稍候…" : `行情日期 ${data?.meta.quote_date || "待获取"}`}</small></span><ChevronRight size={17} /></button></section><section className={styles.explanation}><h3>数据与计算口径</h3><p>境内 ETF 默认采用滚动12个月已除息分红 ÷ 当前场内价格；年度采用上一自然年。待除息分红仅列入明细和日历。ETF 历史分位及对应价格跟随所选口径，至少60个有效样本；年度采用各历史日上一完整自然年派息。滚动窗口可能受年度派息日期变化影响，出现重叠或空档。</p><p>年度股息率 = 最新已披露完整年度每股现金股息 ÷ 当前价格。滚动年度沿用最近报告期向前一年的分红合计。</p><p>历史分位跟随各股票已保存的股息率口径，为近五年有效日该口径股息率 ≤ 当前选用股息率的比例；年度与滚动年度按当时已披露分红计算，公告后下一交易日生效。自定义使用已保存的每股股息换算至股价币种，再除以历史收盘价，属于固定股息估算回溯，不代表历史实际分红。股息率随报价变化，已保存的股息金额保持不变。</p><p>🟢 达到目标；🔵 差目标不超过 0.25 个百分点；🟠 差目标不超过 0.30 个百分点；其余为普通观察。</p><p>导入时间：{data?.meta.imported_at || "—"}<br />最近行情刷新：{data?.meta.last_refresh || "尚未刷新"}<br />HKD → CNY：{number(data?.meta.fx_rate ?? null, 4)}</p><p>刷新获取价格、汇率及已披露完整年度和滚动股息。单项失败保留原值并提示；也可在个股编辑中人工维护。</p></section></>}
 
       <footer className={styles.disclaimer}>数据基于历史公开信息，不构成投资建议。<br />请在充分了解风险的基础上进行投资决策。{data?.meta.quote_date && <span>行情日期 {data.meta.quote_date} · 来源：已保存的个人数据</span>}</footer>
     </div>
 
-    <nav className={styles.navigation} aria-label="主要导航">{navigation.map(item => <button key={item.key} className={view === item.key ? styles.activeNav : ""} onClick={() => navigate(item.key)} aria-current={view === item.key ? "page" : undefined}><item.icon size={21} fill={item.key === "discovery" ? "currentColor" : "none"} strokeWidth={item.key === "discovery" ? 0 : 1.7} /><span>{item.label}</span></button>)}</nav>
+    <nav className={styles.navigation} aria-label="主要导航">{navigation.map(item => <button key={item.key} className={view === item.key ? styles.activeNav : ""} onClick={() => navigate(item.key)} aria-current={view === item.key ? "page" : undefined}><item.icon size={21} strokeWidth={1.7} /><span>{item.label}</span></button>)}</nav>
 
-    {detail && !form && <Modal title={detail.name} onClose={() => setDetail(null)}><div className={styles.detailBody}><div className={styles.detailCode}>{detail.code} · {detail.market === "HK" ? "港股 / HKD" : detail.instrument_type === "etf" ? "ETF / CNY" : "A股 / CNY"} · {detail.sector}<button onClick={() => watch(detail)}><Star size={17} fill={detail.watched ? "currentColor" : "none"} />{detail.watched ? "已自选" : "加入自选"}</button></div><div className={styles.detailPrice}><strong>{currency(detail)}{number(detail.price)}</strong><span className={detail.change_pct !== null && detail.change_pct > 0 ? styles.up : styles.down}>{percent(detail.change_pct, true)}</span><small>行情日期 {detail.quote_date || "待核实"}</small></div><button className={styles.fetchButton} disabled={busy} onClick={() => refresh(detail)}><RefreshCw size={16} className={busy ? styles.spinning : undefined} />{busy ? "正在刷新行情与股息…" : "刷新行情与股息"}</button>{detail.annual_dividend === null && !detailRefreshError && <p className={styles.muted}>这支股票尚未保存股息数据，点击上方按钮获取并保存。</p>}{detailNotice && <p className={styles.previewNotice} role="status">{detailNotice}</p>}{detailRefreshError && <p className={styles.formError} role="alert">{detailRefreshError}</p>}<StockBoll key={`boll-${detail.id}-${detail.market}-${detail.code}`} stock={detail} /><YieldBasisPicker key={`basis-${detail.id}`} stock={detail} onSave={saveDetailSettings} /><StockYieldGrid key={detail.id} stock={detail} onSave={saveDetailSettings} />{detail.instrument_type === "etf" ? <EtfDividendDetails stock={detail} onSaveTargetYield={saveDetailSettings} historyState={historyStates[detail.id]} onRetry={() => retryHistory(detail)} /> : <><div className={styles.detailMetrics}><div><span>年度股息率{detail.annual_year ? `（${detail.annual_year} 财年）` : ""}</span><strong>{percent(detail.dividend_yield)}</strong><small className={styles.metricNote}>最新已披露完整财年各期每股现金股息合计 ÷ 当前股价。</small></div><div><span>滚动年度股息率</span><strong>{percent(detail.rolling_yield)}</strong><small className={styles.metricNote}>以最近报告期为终点，向前一年内各期已公告或已实施每股现金分红合计 ÷ 当前股价；按报告期统计，不按支付日期。</small></div><CustomDividendMetrics stock={detail} /><TargetYieldEditor key={detail.id} stock={detail} onSave={saveDetailSettings} /><div><span>目标价格（选用口径）</span><strong>{currency(detail)}{number(detail.target_price)}</strong></div><div><span>年度每股股息（RMB）</span><strong>¥{number(detail.annual_dividend, 3)}</strong></div><div><span>年内涨跌</span><strong className={detail.year_change !== null && detail.year_change > 0 ? styles.up : detail.year_change !== null && detail.year_change < 0 ? styles.down : undefined}>{percent(detail.year_change, true)}</strong><small className={styles.metricNote}>{detail.year_change === null ? "缺少上年末价格基准，请刷新行情与股息；新上市或停牌股票可能无基准。" : detail.year_start_date ? `相对 ${detail.year_start_date} 收盘价（${detail.year_start_adjustment === "qfq" ? "前复权" : "不复权"}），不含现金分红再投资。` : "按已保存的年初价格计算。"}</small></div><div><span>股息支付率（年度）</span><strong>{percent(detail.payout_ratio ?? null)}</strong><small className={styles.metricNote}>{detail.payout_note || "缺少同财年每股收益，请刷新行情与股息。"}</small></div></div><p className={styles.muted}>两种股息合计相同时，股息率也会相同。港股两者均先按汇率换算股息与股价的币种。</p><div className={styles.detailNote}>{detail.confirmed ? "分红已实施确认" : "分红实施尚待确认"} · 股息所属财年 {detail.annual_year || "待核实"}<br />最近已除息日 {detail.ex_dividend_date || "暂无已核实日期"}{detail.next_ex_dividend_date && <><br />下次除息日 {detail.next_ex_dividend_date}</>}</div>{detail.verification_note && <p className={styles.formError}>{detail.verification_note}</p>}<><h3>近五年{yieldLabels[detail.yield_basis || "annual"]}分位 <strong className={styles.red}>{percent(detail.percentile)}</strong></h3>{historyStates[detail.id]?.loading && <p className={styles.muted} role="status">正在自动获取历史数据并计算分位…</p>}{historyStates[detail.id]?.error && <p className={styles.formError} role="alert">{historyStates[detail.id].error}<button className={styles.historyRetry} onClick={() => retryHistory(detail)}>重试</button></p>}{(!historyStates[detail.id]?.loading || detail.history.length > 0) && <HistoryChart detail={detail} />}<p className={styles.muted}>有效样本 {detail.percentile_count} 日 · 截至 {detail.percentile_end || "—"}<br />历史分位、曲线与对应价格采用已保存的{yieldLabels[detail.yield_basis || "annual"]}。{detail.yield_basis === "custom" ? "用保存的自定义每股股息换算为股价币种，再除以历史收盘价；属于固定股息估算回溯，不代表历史实际分红。报价变化不会改写每股股息。" : detail.yield_basis === "rolling" ? "历史各日以当时最新已披露报告期为终点，向前一年内的分红合计除以当日收盘价；缺少滚动历史时不使用年度数据代替。" : "历史各日使用当时已披露的完整年度股息除以当日收盘价。"}</p>{detail.history_note && <p className={styles.muted}>{detail.history_note}</p>}<div className={styles.detailMetrics}><div><span>30 分位{yieldLabels[detail.yield_basis || "annual"]} / 对应价格</span><strong>{percent(detail.quantile_30_yield)} / {detail.quantile_30_price === null ? "—" : `${currency(detail)}${number(detail.quantile_30_price)}`}</strong></div><div><span>60 分位{yieldLabels[detail.yield_basis || "annual"]} / 对应价格</span><strong>{percent(detail.quantile_60_yield)} / {detail.quantile_60_price === null ? "—" : `${currency(detail)}${number(detail.quantile_60_price)}`}</strong></div><div><span>90 分位{yieldLabels[detail.yield_basis || "annual"]} / 对应价格</span><strong>{percent(detail.quantile_90_yield)} / {detail.quantile_90_price === null ? "—" : `${currency(detail)}${number(detail.quantile_90_price)}`}</strong></div></div></><StockDividendDetails stock={detail} /></>}<div className={styles.detailButtons}><button onClick={() => setForm({ stock: detail })}>编辑标的</button><button className={styles.dangerButton} onClick={() => { setDeleting(detail); setDetail(null); }}>删除标的</button></div></div></Modal>}
+    {detail && !form && <Modal title={detail.name} onClose={() => setDetail(null)}><div className={styles.detailBody}><div className={styles.detailCode}>{detail.code} · {detail.market === "HK" ? "港股 / HKD" : detail.instrument_type === "etf" ? "ETF / CNY" : "A股 / CNY"} · {detail.sector}<button aria-pressed={detail.watched} onClick={() => watch(detail)}><Star size={17} fill={detail.watched ? "currentColor" : "none"} />{detail.watched ? "取消星标" : "加星标"}</button></div><div className={styles.detailPrice}><strong>{currency(detail)}{number(detail.price)}</strong><span className={detail.change_pct !== null && detail.change_pct > 0 ? styles.up : styles.down}>{percent(detail.change_pct, true)}</span><small>行情日期 {detail.quote_date || "待核实"}</small></div><button className={styles.fetchButton} disabled={busy} onClick={() => refresh(detail)}><RefreshCw size={16} className={busy ? styles.spinning : undefined} />{busy ? "正在刷新行情与股息…" : "刷新行情与股息"}</button>{detail.annual_dividend === null && !detailRefreshError && <p className={styles.muted}>这支股票尚未保存股息数据，点击上方按钮获取并保存。</p>}{detailNotice && <p className={styles.previewNotice} role="status">{detailNotice}</p>}{detailRefreshError && <p className={styles.formError} role="alert">{detailRefreshError}</p>}<StockBoll key={`boll-${detail.id}-${detail.market}-${detail.code}`} stock={detail} /><YieldBasisPicker key={`basis-${detail.id}`} stock={detail} onSave={saveDetailSettings} /><StockYieldGrid key={detail.id} stock={detail} onSave={saveDetailSettings} />{detail.instrument_type === "etf" ? <EtfDividendDetails stock={detail} onSaveTargetYield={saveDetailSettings} historyState={historyStates[detail.id]} onRetry={() => retryHistory(detail)} /> : <><div className={styles.detailMetrics}><div><span>年度股息率{detail.annual_year ? `（${detail.annual_year} 财年）` : ""}</span><strong>{percent(detail.dividend_yield)}</strong><small className={styles.metricNote}>最新已披露完整财年各期每股现金股息合计 ÷ 当前股价。</small></div><div><span>滚动年度股息率</span><strong>{percent(detail.rolling_yield)}</strong><small className={styles.metricNote}>以最近报告期为终点，向前一年内各期已公告或已实施每股现金分红合计 ÷ 当前股价；按报告期统计，不按支付日期。</small></div><CustomDividendMetrics stock={detail} /><TargetYieldEditor key={detail.id} stock={detail} onSave={saveDetailSettings} /><div><span>目标价格（选用口径）</span><strong>{currency(detail)}{number(detail.target_price)}</strong></div><div><span>年度每股股息（RMB）</span><strong>¥{number(detail.annual_dividend, 3)}</strong></div><div><span>年内涨跌</span><strong className={detail.year_change !== null && detail.year_change > 0 ? styles.up : detail.year_change !== null && detail.year_change < 0 ? styles.down : undefined}>{percent(detail.year_change, true)}</strong><small className={styles.metricNote}>{detail.year_change === null ? "缺少上年末价格基准，请刷新行情与股息；新上市或停牌股票可能无基准。" : detail.year_start_date ? `相对 ${detail.year_start_date} 收盘价（${detail.year_start_adjustment === "qfq" ? "前复权" : "不复权"}），不含现金分红再投资。` : "按已保存的年初价格计算。"}</small></div><div><span>股息支付率（年度）</span><strong>{percent(detail.payout_ratio ?? null)}</strong><small className={styles.metricNote}>{detail.payout_note || "缺少同财年每股收益，请刷新行情与股息。"}</small></div></div><p className={styles.muted}>两种股息合计相同时，股息率也会相同。港股两者均先按汇率换算股息与股价的币种。</p><div className={styles.detailNote}>{detail.confirmed ? "分红已实施确认" : "分红实施尚待确认"} · 股息所属财年 {detail.annual_year || "待核实"}<br />最近已除息日 {detail.ex_dividend_date || "暂无已核实日期"}{detail.next_ex_dividend_date && <><br />下次除息日 {detail.next_ex_dividend_date}</>}</div>{detail.verification_note && <p className={styles.formError}>{detail.verification_note}</p>}<><h3>近五年{yieldLabels[detail.yield_basis || "annual"]}分位 <strong className={styles.red}>{percent(detail.percentile)}</strong></h3>{historyStates[detail.id]?.loading && <p className={styles.muted} role="status">正在自动获取历史数据并计算分位…</p>}{historyStates[detail.id]?.error && <p className={styles.formError} role="alert">{historyStates[detail.id].error}<button className={styles.historyRetry} onClick={() => retryHistory(detail)}>重试</button></p>}{(!historyStates[detail.id]?.loading || detail.history.length > 0) && <HistoryChart detail={detail} />}<p className={styles.muted}>有效样本 {detail.percentile_count} 日 · 截至 {detail.percentile_end || "—"}<br />历史分位、曲线与对应价格采用已保存的{yieldLabels[detail.yield_basis || "annual"]}。{detail.yield_basis === "custom" ? "用保存的自定义每股股息换算为股价币种，再除以历史收盘价；属于固定股息估算回溯，不代表历史实际分红。报价变化不会改写每股股息。" : detail.yield_basis === "rolling" ? "历史各日以当时最新已披露报告期为终点，向前一年内的分红合计除以当日收盘价；缺少滚动历史时不使用年度数据代替。" : "历史各日使用当时已披露的完整年度股息除以当日收盘价。"}</p>{detail.history_note && <p className={styles.muted}>{detail.history_note}</p>}<div className={styles.detailMetrics}><div><span>30 分位{yieldLabels[detail.yield_basis || "annual"]} / 对应价格</span><strong>{percent(detail.quantile_30_yield)} / {detail.quantile_30_price === null ? "—" : `${currency(detail)}${number(detail.quantile_30_price)}`}</strong></div><div><span>60 分位{yieldLabels[detail.yield_basis || "annual"]} / 对应价格</span><strong>{percent(detail.quantile_60_yield)} / {detail.quantile_60_price === null ? "—" : `${currency(detail)}${number(detail.quantile_60_price)}`}</strong></div><div><span>90 分位{yieldLabels[detail.yield_basis || "annual"]} / 对应价格</span><strong>{percent(detail.quantile_90_yield)} / {detail.quantile_90_price === null ? "—" : `${currency(detail)}${number(detail.quantile_90_price)}`}</strong></div></div></><StockDividendDetails stock={detail} /></>}<div className={styles.detailButtons}><button onClick={() => setForm({ stock: detail })}>编辑标的</button><button className={styles.dangerButton} onClick={() => { setDeleting(detail); setDetail(null); }}>删除标的</button></div></div></Modal>}
 
     {managingSectors && <Modal title="板块管理" onClose={() => setManagingSectors(false)}><SectorManager onChange={async () => { const next = await load(); setSector(current => current === "全部" || next.sectors.includes(current) ? current : "全部"); }} /></Modal>}
     {form && <StockForm stock={form.stock} sectors={sectors} onClose={() => setForm(null)} onSave={async values => { const saved = await api<Stock>(form.stock ? `/stocks/${form.stock.id}` : "/stocks", { method: form.stock ? "PATCH" : "POST", body: JSON.stringify(values) });
@@ -414,7 +461,9 @@ export function Dashboard() {
           message = [message, result.message, ...result.errors].join("；");
         } catch { message += "；ETF 自动刷新暂未完成，请打开详情重试"; }
       }
-      await load(); setDetail(null); setNotice(message); }} />}
+      await load();
+      if (!form.stock && view === "watchlist") resetFilters();
+      setDetail(null); setNotice(message); }} />}
     {deleting && <Modal title="删除股票" onClose={() => setDeleting(null)}><div className={styles.detailBody}><p>确定从{databaseLabel}删除「{deleting.name}」？删除后无法恢复。</p><div className={styles.detailButtons}><button onClick={() => setDeleting(null)}>取消</button><button className={styles.dangerButton} onClick={() => perform(async () => { await api(`/stocks/${deleting.id}`, { method: "DELETE" }); await load(); setDeleting(null); setNotice("股票已删除"); })}>确认删除</button></div></div></Modal>}
   </main></BollProvider>;
 }
