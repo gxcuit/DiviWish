@@ -1,9 +1,9 @@
-import { DEFAULT_MARKET_SELECTION, resolveMarketSelection, type MarketIndexCode, type MarketSelection } from "./market-indices.ts";
+import { DEFAULT_MARKET_SELECTION, HK_DIVIDEND_LOW_VOLATILITY, resolveMarketSelection, type MarketIndexCode, type MarketSelection } from "./market-indices.ts";
 import { buildRelativeBands, buildValueRegression, MARKET_START, normalizedHistory } from "./market-analysis.ts";
 import type { IndexBar, MarketPoint, MarketSnapshot } from "./market-types.ts";
 import { describeSourceFailure, SourceHttpError, type SourceFailure } from "./source-failure.ts";
 
-export const MARKET_INDICES = { dividend: "H00922", a500: "000510CNY010", low_volatility: "H20269", low_volatility_100: "H20955" } as const;
+export const MARKET_INDICES = { dividend: "H00922", a500: "000510CNY010", low_volatility: "H20269", low_volatility_100: "H20955", hk_dividend_low_volatility: HK_DIVIDEND_LOW_VOLATILITY } as const;
 export type MarketIndex = MarketIndexCode;
 export type MarketLoader = (code: MarketIndex, start: string, end: string) => Promise<IndexBar[]>;
 const SOURCE_URL = "https://www.csindex.com.cn";
@@ -13,10 +13,10 @@ function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 
-// Use only completed daily closes. Leave a publication buffer after the 15:00 CST close.
-export function marketEnd(now = new Date()): string {
+// Allow time for publication after the mainland close or the later Hong Kong closing auction.
+export function marketEnd(now = new Date(), code?: MarketIndex): string {
   const china = new Date(now.getTime() + 8 * 3600_000);
-  if (china.getUTCHours() < 16) china.setUTCDate(china.getUTCDate() - 1);
+  if (china.getUTCHours() < (code === HK_DIVIDEND_LOW_VOLATILITY ? 17 : 16)) china.setUTCDate(china.getUTCDate() - 1);
   return china.toISOString().slice(0, 10);
 }
 
@@ -32,6 +32,8 @@ export function parseIndexHistory(payload: unknown, code: MarketIndex, start: st
     const date = /^\d{8}$/.test(raw) ? `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6)}` : raw;
     if (!validDate(date)) throw new Error("指数交易日期无效");
     if (date < start || date > end) continue;
+    // CSI's backfilled HK history repeats the prior close on holidays (e.g. 2024-12-25).
+    if (code === HK_DIVIDEND_LOW_VOLATILITY && row.tradingVol === 0 && row.tradingValue === 0 && row.change === null) continue;
     const close = typeof row.close === "number" || (typeof row.close === "string" && row.close.trim()) ? Number(row.close) : NaN;
     if (!Number.isFinite(close) || close <= 0) throw new Error("全收益指数收盘值缺失");
     if (bars.has(date) && bars.get(date) !== close) throw new Error("同日指数收盘值冲突");
@@ -83,6 +85,12 @@ export function buildMarketSeries(dividend: IndexBar[], a500: IndexBar[], end: s
   return series;
 }
 
+function commonSessions(a: IndexBar[], b: IndexBar[]) {
+  const aDates = new Set(a.map(row => row.date));
+  const bDates = new Set(b.map(row => row.date));
+  return [a.filter(row => bDates.has(row.date)), b.filter(row => aDates.has(row.date))];
+}
+
 export class MarketService {
   // Only completed public data is retained, partitioned by the allowlisted index/combination.
   private entries = new Map<string, { time: number; end: string; snapshot: MarketSnapshot }>();
@@ -106,7 +114,8 @@ export class MarketService {
   async get(force = false, requested: MarketSelection = DEFAULT_MARKET_SELECTION): Promise<MarketSnapshot> {
     const selection = resolveMarketSelection(requested.a.code, requested.b.code);
     const key = `${selection.a.code}:${selection.b.code}`;
-    const now = this.clock(), end = marketEnd(new Date(now)), entry = this.entries.get(key);
+    const now = this.clock(), today = new Date(now);
+    const end = marketEnd(today, selection.b.code), entry = this.entries.get(key);
     if (entry && entry.end === end && now - entry.time < (force ? 60_000 : TTL)) return { ...structuredClone(entry.snapshot), cached: true };
     if (now < (this.retryAfter.get(key) ?? 0)) {
       if (entry) return { ...structuredClone(entry.snapshot), cached: true, stale: true, warning: "数据源暂不可用，保留所选组合上次成功数据，请稍后重试。" };
@@ -114,18 +123,20 @@ export class MarketService {
     }
     let failures: (SourceFailure & { index?: MarketIndex; stage: "history" | "analysis" })[] = [];
     try {
-      // The shared B history is reusable across A selections; never share in-flight I/O between requests.
+      // Each index history is reusable across combinations; never share in-flight I/O between requests.
       const histories = await Promise.allSettled([
-        this.history(selection.a.code, end, now, force), this.history(selection.b.code, end, now, force),
+        this.history(selection.a.code, marketEnd(today, selection.a.code), now, force), this.history(selection.b.code, end, now, force),
       ]);
       failures = histories.flatMap((result, i) => result.status === "rejected" ? [{ ...describeSourceFailure(result.reason), index: i === 0 ? selection.a.code : selection.b.code, stage: "history" as const }] : []);
       if (histories[0].status !== "fulfilled" || histories[1].status !== "fulfilled") throw new Error("全收益指数历史获取失败");
       const a = histories[0].value, b = histories[1].value;
-      const series = buildMarketSeries(a, b, end);
+      // Only cross-market pairs use the intersection. Keep A's complete history for regression.
+      const [pairedA, pairedB] = selection.b.code === HK_DIVIDEND_LOW_VOLATILITY ? commonSessions(a, b) : [a, b];
+      const series = buildMarketSeries(pairedA, pairedB, end);
       if (entry && series.at(-1)!.date < entry.snapshot.latest.date) throw new Error("数据源返回了较旧历史");
       const latest = series.at(-1)!;
       const snapshot: MarketSnapshot = { window: 40, selection, series, latest,
-        relative: buildRelativeBands(a, b, latest.date), regression: buildValueRegression(a, latest.date), fetched_at: new Date(now).toISOString(),
+        relative: buildRelativeBands(pairedA, pairedB, latest.date), regression: buildValueRegression(a, latest.date), fetched_at: new Date(now).toISOString(),
         source: "中证指数有限公司 · 全收益指数日线", source_url: SOURCE_URL, cached: false, stale: false,
         warning: a.at(-1)?.date !== b.at(-1)?.date ? "两条指数更新日期不同，当前展示最近共同交易日。" : null };
       this.entries.set(key, { time: now, end, snapshot: structuredClone(snapshot) });

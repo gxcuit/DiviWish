@@ -41,6 +41,21 @@ test("parsing sorts and deduplicates dates; rejects wrong codes, invalid dates, 
   assert.throws(() => parseIndexHistory({ code: "500", data: [] }, MARKET_INDICES.dividend, rows[0].date, end));
 });
 
+test("HK total return history rejects the price series and drops CSI's zero-volume holiday placeholders only", () => {
+  const code = MARKET_INDICES.hk_dividend_low_volatility;
+  const row = { indexCode: code, close: 5631.27, change: null, tradingVol: 0, tradingValue: 0 };
+  const data = [
+    { ...row, tradeDate: "20241224", tradingVol: 1725149050, tradingValue: 10 },
+    { ...row, tradeDate: "20241225" },
+    { ...row, tradeDate: "20241226" },
+    { ...row, tradeDate: "20241227", close: 5664.98, tradingVol: 1655073905, tradingValue: 10 },
+  ];
+  assert.deepEqual(parseIndexHistory({ code: "200", data }, code, "2024-12-24", end), [
+    { date: "2024-12-24", close: 5631.27 }, { date: "2024-12-27", close: 5664.98 },
+  ]);
+  assert.throws(() => parseIndexHistory(payload(bars(), "932596"), code, "2024-12-24", end), /代码/);
+});
+
 test("missing sessions are not compressed; mismatched latest dates align and incomplete current windows fail", () => {
   const rows = bars(100), missing = rows.filter((_, i) => i !== 45);
   const result = buildMarketSeries(rows, missing, end);
@@ -53,10 +68,12 @@ test("missing sessions are not compressed; mismatched latest dates align and inc
   assert.equal(buildMarketSeries([...rows].reverse(), rows, end).at(-1)!.date, rows.at(-1)!.date);
 });
 
-test("completed-session cutoff uses CST and a 16:00 publication buffer", () => {
+test("completed-session cutoff uses CST and allows for the later HK close", () => {
   assert.equal(marketEnd(new Date("2026-11-17T07:59:59Z")), "2026-11-16");
   assert.equal(marketEnd(new Date("2026-11-17T08:00:00Z")), "2026-11-17");
   assert.equal(marketEnd(new Date("2026-11-17T16:30:00Z")), "2026-11-17");
+  assert.equal(marketEnd(new Date("2026-11-17T08:59:59Z"), "932596HKD210"), "2026-11-16");
+  assert.equal(marketEnd(new Date("2026-11-17T09:00:00Z"), "932596HKD210"), "2026-11-17");
 });
 
 test("public cache observes TTL, throttles force, preserves stale verified data, and recovers", async () => {

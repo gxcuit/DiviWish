@@ -24,12 +24,14 @@ test("market API validates A/B before fetching and returns metadata matching eac
   const service = new MarketService(async code => { calls++; return Array.from({ length: 300 }, (_, i) => ({ date: new Date(Date.parse("2025-01-01") + i * 86_400_000).toISOString().slice(0, 10), close: 100 + i * (code === "H20955" ? 3 : code === "H20269" ? 2 : 1) })); });
   const handler = createHandler(f.source, service);
   const request = (query: string) => handler(new Request(`http://localhost/api/market?${query}`), f.env);
-  for (const query of ["a=000922", "a=H30269", "a=930955", "b=H00922", "b=000510", "a=", "b="]) assert.equal((await request(query)).status, 400, query);
+  for (const query of ["a=000922", "a=H30269", "a=930955", "b=H00922", "b=000510", "b=932596", "a=932596HKD210", "a=", "b="]) assert.equal((await request(query)).status, 400, query);
   assert.equal(calls, 0);
-  for (const code of ["H00922", "H20269", "H20955"]) {
-    const response = await request(`a=${code}&b=000510CNY010`); assert.equal(response.status, 200);
-    const data = await response.json(); assert.equal(data.selection.a.code, code); assert.equal(data.selection.b.code, "000510CNY010");
-    assert.equal(data.relative.window, 242); assert.equal(data.regression.count, 300);
+  for (const b of ["000510CNY010", "932596HKD210"]) {
+    for (const a of ["H00922", "H20269", "H20955"]) {
+      const response = await request(`a=${a}&b=${b}`); assert.equal(response.status, 200);
+      const data = await response.json(); assert.equal(data.selection.a.code, a); assert.equal(data.selection.b.code, b);
+      assert.equal(data.relative.window, 242); assert.equal(data.regression.count, 300);
+    }
   }
-  assert.equal(calls, 4);
+  assert.equal(calls, 5);
 });

@@ -3,8 +3,10 @@ export const MARKET_A_OPTIONS = [
   { code: "H20269", name: "中证红利低波动全收益", short_name: "红利低波" },
   { code: "H20955", name: "红利低波100全收益", short_name: "红利低波100" },
 ] as const;
+export const HK_DIVIDEND_LOW_VOLATILITY = "932596HKD210";
 export const MARKET_B_OPTIONS = [
   { code: "000510CNY010", name: "中证A500全收益", short_name: "A500" },
+  { code: HK_DIVIDEND_LOW_VOLATILITY, name: "港股通红利低波", short_name: "港股通红利低波" },
 ] as const;
 export type MarketACode = typeof MARKET_A_OPTIONS[number]["code"];
 export type MarketBCode = typeof MARKET_B_OPTIONS[number]["code"];
