@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # DiviWish 网站（单机版）
 
-本分支 `codex/standalone` 为个人本地使用版本；网站所有改动在本目录进行。
+本分支 `main` 为个人本地使用版本；网站所有改动在本目录进行。
 
 - Next.js 16 / React 19 / TypeScript 严格模式，Node.js 24+ 内置 SQLite，无登录、注册或账号接口。
 - `src/app/` 是页面路由，`src/features/dividends/` 是业务界面，`worker/` 保留历史目录名并由本地 Node 执行。`backend/` 保留 Flask 历史实现。
@@ -24,6 +24,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 使用 2 空格缩进、具名导出、严格类型，延续现有样式与计算口径。
 - 根目录 Excel 脚本和工作簿独立维护，不自动运行或导入。
 
-- 版本归属及双端同步规则见 [项目记忆](../MEMORY.md)：唯一仓库为 `gxcuit/DiviWish`；单机版用 `main` / `codex/standalone`，多人版用 `multi-user` / `develop`；通用功能与 bug 修复两版同步，停用原私有仓库。
+- 版本归属及双端同步规则见 [项目记忆](../MEMORY.md)：唯一仓库为 `gxcuit/DiviWish`；只保留本地单人版 `main` 和 Cloudflare 多人版 `multi-user` 两个分支；通用功能与 bug 修复两版同步，停用原私有仓库。
 
 - README 面向用户，说明功能、更新、使用入口与截图；分支、架构、开发和部署说明放在 `docs/`，技术命令见 `docs/setup.md`，目录见 `docs/index.md`。

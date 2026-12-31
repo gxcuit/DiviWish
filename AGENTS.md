@@ -9,5 +9,5 @@
 ## 版本维护记忆
 
 - 开始开发或发布前读取 [MEMORY.md](MEMORY.md)。
-- 两个版本统一维护在 `gxcuit/DiviWish`：`main` / `codex/standalone` 为单机版，`multi-user` / `develop` 为多人版；`DiviWish-private` 已停用。
+- `gxcuit/DiviWish` 只保留两个分支：`main` 为本地单人版，`multi-user` 为 Cloudflare 多人版；`DiviWish-private` 已停用。
 - 通用功能或 bug 修复必须在两版对应分支分别实现、检查并同步；专属功能按版本维护。

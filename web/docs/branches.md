@@ -4,10 +4,10 @@
 
 | 分支 | 版本 | 用途与运行方式 |
 | --- | --- | --- |
-| [main](https://github.com/gxcuit/DiviWish/tree/main) | 单机版 | 稳定分支，无需登录，本地 SQLite，npm / Docker |
-| [codex/standalone](https://github.com/gxcuit/DiviWish/tree/codex/standalone) | 单机版 | 单机开发分支，检查通过后合入 `main` |
-| [multi-user](https://github.com/gxcuit/DiviWish/tree/multi-user) | 多人版 | 稳定分支，邮箱及 LinuxDO 登录、注册、会话、用户数据隔离；部署说明见该分支 `web/docs/setup.md` |
-| [develop](https://github.com/gxcuit/DiviWish/tree/develop) | 多人版 | 多人集成开发分支，检查通过后合入 `multi-user` |
+| [main](https://github.com/gxcuit/DiviWish/tree/main) | 本地单人版 | 无需登录，本地 SQLite，npm / Docker |
+| [multi-user](https://github.com/gxcuit/DiviWish/tree/multi-user) | Cloudflare 多人版 | Workers + D1，邮箱及 LinuxDO 登录、注册、会话、用户数据隔离；部署说明见该分支 `web/docs/setup.md` |
+
+本地和 GitHub 只保留这两个分支。直接在对应分支开发、检查和提交。
 
 通用功能与 bug 修复必须分别在两版对应分支实现和验证。定向移植公共计算、行情与界面代码，适配各版数据库和账号模型，不整分支覆盖另一版。交付时记录两版分支、提交及验证结果。
 
